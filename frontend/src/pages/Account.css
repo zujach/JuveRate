@@ -1,0 +1,123 @@
+.account-page {
+    min-height: 70vh;
+    background: #f5ebdd;
+    display: grid;
+    place-items: center;
+    padding: 64px 20px
+}
+
+.account-card {
+    width: min(100%, 460px);
+    background: #fffaf3;
+    padding: 38px;
+    border: 1px solid #e7d8c5;
+    border-radius: 16px;
+    box-shadow: 0 12px 35px #35101c12;
+    display: grid;
+    gap: 17px
+}
+
+.account-card h1 {
+    margin: 0;
+    color: #48172a
+}
+
+.account-card > p {
+    margin: 0;
+    color: #786b61
+}
+
+.account-card label {
+    display: grid;
+    gap: 7px;
+    font-weight: 600;
+    color: #4b3540
+}
+
+.account-card input, .admin-content input, .admin-content select, .admin-content textarea {
+    width: 100%;
+    padding: 12px 13px;
+    border: 1px solid #d8c8b7;
+    border-radius: 8px;
+    background: #fff;
+    color: #33252a;
+    font: inherit
+}
+
+.primary-button, .admin-content button {
+    border: 0;
+    border-radius: 8px;
+    background: #51182e;
+    color: #fff;
+    padding: 12px 17px;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer
+}
+
+.primary-button:disabled, .admin-content button:disabled {
+    opacity: .55;
+    cursor: wait
+}
+
+.account-switch {
+    text-align: center;
+    font-size: .95rem
+}
+
+.account-switch a {
+    color: #8b4b22;
+    font-weight: 700
+}
+
+.form-error, .admin-error {
+    padding: 12px;
+    border-radius: 8px;
+    background: #fff0ed;
+    color: #9b2c20
+}
+
+.form-success {
+    padding: 12px;
+    border-radius: 8px;
+    background: #edf8ef;
+    color: #246b38
+}
+
+.password-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
+.password-wrapper input {
+    width: 100%;
+    box-sizing: border-box;
+    padding-right: 48px;
+}
+
+.password-toggle {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5px;
+    border: none;
+    background: transparent;
+    color: #777;
+    cursor: pointer;
+}
+
+.password-toggle:hover {
+    color: #222;
+}
+
+.password-toggle:focus-visible {
+    outline: 2px solid #e5a000;
+    outline-offset: 2px;
+    border-radius: 4px;
+}

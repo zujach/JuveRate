@@ -1,0 +1,81 @@
+.directory-page {
+    background: #f5ebdd;
+    min-height: 70vh;
+    padding: 64px clamp(20px, 7vw, 100px)
+}
+
+.directory-page h1 {
+    font-size: clamp(2rem, 4vw, 3rem);
+    color: #4b182d;
+    margin: 8px 0
+}
+
+.directory-lead {
+    color: #796a61;
+    max-width: 650px;
+    margin-bottom: 32px
+}
+
+.directory-grid {
+    display: grid;
+    grid-template-columns:repeat(auto-fit, minmax(230px, 1fr));
+    gap: 18px
+}
+
+.directory-card {
+    background: #fffaf4;
+    border: 1px solid #e7d8c5;
+    border-radius: 12px;
+    padding: 22px
+}
+
+.directory-card > span {
+    color: #a46b43;
+    font-weight: 700
+}
+
+.directory-card h2 {
+    color: #4b182d;
+    margin: 8px 0
+}
+
+.directory-card p {
+    color: #796a61
+}
+
+.directory-card a {
+    color: #81421f;
+    font-weight: 700;
+    text-decoration: none
+}
+
+.ranking-list {
+    max-width: 800px;
+    display: grid;
+    gap: 10px
+}
+
+.ranking-card {
+    display: flex;
+    align-items: center;
+    gap: 18px
+}
+
+.ranking-card h2 {
+    margin: 0
+}
+
+.ranking-card p {
+    margin: 5px 0 0
+}
+
+.ranking-card > b {
+    margin-left: auto;
+    color: #51182e
+}
+
+.rank-number {
+    font-size: 1.6rem;
+    color: #a46b43;
+    min-width: 32px
+}

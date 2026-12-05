@@ -16,19 +16,15 @@ public class AppListener implements ServletContextListener {
         try {
             Database.initialize();
             event.getServletContext().log("SQLite JuveRate: " + Database.getDatabaseFile());
-
-            String email = System.getenv("adminemail");
-            String password = System.getenv("adminpassword");
-
-            if ((email == null) != (password == null)) {
-                throw new IllegalStateException(
-                        "Ustaw obie zmienne: adminemail i adminpassword");
-            }
-
-            UserRepository users = new UserRepository();
-            if (email != null && users.countUsers() == 0) {
-                users.createUser(email, password, "administrator");
-                event.getServletContext().log("Utworzono pierwsze konto administratora");
+            String email = System.getenv("adminemail"), password = System.getenv("adminpassword");
+            if ((email == null) != (password == null))
+                throw new IllegalStateException("Ustaw obie zmienne: adminemail i adminpassword");
+            if (email != null) {
+                UserRepository users = new UserRepository();
+                if (!users.existsByEmail(email)) {
+                    users.createUser(email, password, "administrator");
+                    event.getServletContext().log("Utworzono konto administratora: " + email);
+                }
             }
         } catch (IOException | SQLException e) {
             throw new IllegalStateException("Nie udało się zainicjalizować bazy JuveRate", e);

@@ -1,0 +1,35 @@
+# Pliki generowane przez IDE
+out/
+artifacts/
+
+# IntelliJ
+.idea/
+*.iml
+
+# Frontend
+node_modules/
+frontend/node_modules/
+frontend/dist/
+
+# Maven
+target/
+backend/target/
+
+# Bazy danych
+*.db
+*.sqlite
+*.sqlite3
+
+# Dane i uploady
+uploads/
+data/
+
+# Sekrety
+.env
+.env.*
+!.env.example
+
+
+
+.idea/
+*.iml

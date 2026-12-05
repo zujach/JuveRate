@@ -1,0 +1,128 @@
+### Publiczne: koncerty
+GET http://localhost:8080/juverate/api/concerts
+Accept: application/json
+
+### Szczegóły koncertu
+GET http://localhost:8080/juverate/api/concerts/1
+Accept: application/json
+
+### Filtrowanie koncertów
+GET http://localhost:8080/juverate/api/concerts?city=Kraków&q=Juwenalia
+Accept: application/json
+
+### Artyści, festiwale i sceny
+GET http://localhost:8080/juverate/api/artists
+Accept: application/json
+
+###
+GET http://localhost:8080/juverate/api/festivals?year=2026
+Accept: application/json
+
+###
+GET http://localhost:8080/juverate/api/scenes?festivalId=1
+Accept: application/json
+
+### Rejestracja (hasło min. 12 znaków)
+POST http://localhost:8080/juverate/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "haslo": "BardzoMocneHaslo123!"
+}
+
+### Logowanie; IntelliJ HTTP Client zapamięta JSESSIONID
+POST http://localhost:8080/juverate/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "haslo": "BardzoMocneHaslo123!"
+}
+
+### Aktualny użytkownik
+GET http://localhost:8080/juverate/api/auth/me
+Accept: application/json
+
+### Dodanie recenzji (koncertId musi istnieć; jedna recenzja na koncert/użytkownika)
+POST http://localhost:8080/juverate/api/reviews
+Content-Type: application/json
+
+{
+  "koncertId": 1,
+  "tresc": "Świetny koncert!",
+  "ocenaWystepu": 5,
+  "ocenaNaglosnienia": 4,
+  "ocenaAtmosfery": 5
+}
+
+### Publiczne recenzje
+GET http://localhost:8080/juverate/api/reviews?concertId=1
+Accept: application/json
+
+### Zgłoszenie recenzji
+POST http://localhost:8080/juverate/api/reports
+Content-Type: application/json
+
+{
+  "recenzjaId": 1,
+  "powod": "Treść narusza regulamin"
+}
+
+### Wylogowanie
+POST http://localhost:8080/juverate/api/auth/logout
+
+### Ukrycie recenzji (administrator)
+POST http://localhost:8080/juverate/api/reviews/1/visibility
+Content-Type: application/json
+
+{
+  "widoczna": false
+}
+
+### Panel administratora — zaloguj się danymi demo przed tymi żądaniami
+POST http://localhost:8080/juverate/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@juverate.local",
+  "haslo": "JuveRateAdmin2026!"
+}
+
+### Użytkownicy
+GET http://localhost:8080/juverate/api/admin/users
+
+### Blokowanie użytkownika (zmień ID)
+PUT http://localhost:8080/juverate/api/admin/users/2/block
+Content-Type: application/json
+
+{
+  "zablokowany": true
+}
+
+### Statystyki
+GET http://localhost:8080/juverate/api/admin/stats
+
+### Ranking artystów
+GET http://localhost:8080/juverate/api/admin/ranking
+
+### Dodaj festiwal
+POST http://localhost:8080/juverate/api/admin/festivals
+Content-Type: application/json
+
+{
+  "nazwa": "Przykładowe Juwenalia",
+  "rok": 2027,
+  "miasto": "Kraków"
+}
+
+### Dodaj artystę
+POST http://localhost:8080/juverate/api/admin/artists
+Content-Type: application/json
+
+{
+  "nazwa": "Przykładowy Artysta"
+}
+
+### Zdjęcia recenzji: POST multipart/form-data /api/photos?recenzjaId=ID, pole pliku: file
+### Lista zdjęć: GET http://localhost:8080/juverate/api/photos?recenzjaId=1

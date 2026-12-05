@@ -77,3 +77,90 @@
         padding: 35px 6% 60px;
     }
 }
+
+.review-form {
+    background: #fffaf4;
+    border: 1px solid #e7d8c5;
+    border-radius: 12px;
+    padding: 24px;
+    margin: 26px 0;
+    display: grid;
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+    gap: 14px
+}
+
+.review-form h3, .review-form label:nth-of-type(4), .review-form .primary-button, .review-form .admin-note {
+    grid-column: 1/-1
+}
+
+.review-form label, .report-inline label {
+    display: grid;
+    gap: 7px;
+    font-weight: 600
+}
+
+.review-form select, .review-form textarea, .report-inline select {
+    padding: 11px;
+    border: 1px solid #d8c8b7;
+    border-radius: 8px;
+    font: inherit
+}
+
+.review-login-prompt {
+    padding: 20px;
+    background: #fffaf4;
+    border-radius: 10px;
+    margin: 20px 0
+}
+
+.review-login-prompt a {
+    color: #7b3b20;
+    font-weight: 700
+}
+
+.report-button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: 8px 0 18px;
+    border: 1px solid #b98b75;
+    background: transparent;
+    color: #633047;
+    padding: 8px 11px;
+    border-radius: 7px;
+    cursor: pointer
+}
+
+.report-inline {
+    background: #fffaf4;
+    padding: 14px;
+    border-radius: 8px;
+    display: flex;
+    align-items: end;
+    gap: 10px;
+    flex-wrap: wrap
+}
+
+.report-inline button {
+    background: #51182e;
+    color: #fff;
+    border: 0;
+    border-radius: 7px;
+    padding: 10px;
+    cursor: pointer
+}
+
+.report-inline .secondary-button {
+    background: #e8ddd2;
+    color: #4b3540
+}
+
+@media (max-width: 650px) {
+    .review-form {
+        grid-template-columns:1fr
+    }
+
+    .review-form h3, .review-form label:nth-of-type(4), .review-form .primary-button, .review-form .admin-note {
+        grid-column: auto
+    }
+}

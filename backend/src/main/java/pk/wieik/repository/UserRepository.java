@@ -10,7 +10,61 @@ import java.sql.SQLException;
 import java.util.Optional;
 
 public class UserRepository {
-    public record AuthUser(int id, String email, String rola) {}
+    public record LoginResult(AuthUser user, boolean zablokowany) {}
+    public record AuthUser(int id, String email, String rola) {
+    }
+
+    public Optional<LoginResult> authenticateForApi(String email, String password)
+            throws SQLException {
+
+        if (email == null || email.isBlank() || email.length() > 64
+                || password == null) {
+            return Optional.empty();
+        }
+
+        String sql = """
+        SELECT id, email, haslo_hash, rola, zablokowany
+        FROM uzytkownicy
+        WHERE email = ?
+        """;
+
+        try (Connection connection = Database.getConnection();
+             PreparedStatement ps = connection.prepareStatement(sql)) {
+
+            ps.setString(1, email.trim());
+
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return Optional.empty();
+                }
+
+                if (!PasswordUtil.verifyPassword(
+                        password, rs.getString("haslo_hash"))) {
+                    return Optional.empty();
+                }
+
+                AuthUser user = new AuthUser(
+                        rs.getInt("id"),
+                        rs.getString("email"),
+                        rs.getString("rola")
+                );
+
+                boolean blocked = rs.getInt("zablokowany") == 1;
+
+                return Optional.of(new LoginResult(user, blocked));
+            }
+        }
+    }
+
+    public boolean existsByEmail(String email) throws SQLException {
+        try (Connection connection = Database.getConnection();
+             PreparedStatement ps = connection.prepareStatement("SELECT 1 FROM uzytkownicy WHERE email = ?")) {
+            ps.setString(1, email.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
 
     public int countUsers() throws SQLException {
         try (Connection connection = Database.getConnection();
@@ -51,7 +105,7 @@ public class UserRepository {
             return Optional.empty();
         }
 
-        String sql = "SELECT id, email, haslo_hash, rola FROM uzytkownicy WHERE email = ?";
+        String sql = "SELECT id, email, haslo_hash, rola FROM uzytkownicy WHERE email = ? AND zablokowany = 0";
 
         try (Connection connection = Database.getConnection();
              PreparedStatement ps = connection.prepareStatement(sql)) {
