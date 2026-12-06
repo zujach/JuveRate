@@ -16,30 +16,78 @@ public class ReportsApiServlet extends ApiServlet {
         return Path.of(System.getProperty("catalina.base", System.getProperty("user.home")), "data", "juverate", "uploads").toAbsolutePath().normalize();
     }
 
+    @Override
     protected void doPost(HttpServletRequest q, HttpServletResponse r) throws IOException {
         if (!requireLogin(q, r)) return;
+
         try {
-            JsonObject b = body(q);
-            String reason = str(b, "powod", true);
-            if (reason.isBlank() || reason.length() > 1000) throw new IllegalArgumentException();
-            boolean hasReview = b.has("recenzjaId") && !b.get("recenzjaId").isJsonNull();
-            boolean hasPhoto = b.has("zdjecieId") && !b.get("zdjecieId").isJsonNull();
-            if (hasReview == hasPhoto) throw new IllegalArgumentException();
-            String sql = "INSERT INTO zgloszenia(zglaszajacy_id,recenzja_id,zdjecie_id,powod) VALUES(?,?,?,?)";
-            try (Connection c = Database.getConnection(); PreparedStatement p = c.prepareStatement(sql)) {
-                p.setInt(1, userId(q));
-                if (hasReview) { p.setInt(2, integer(b, "recenzjaId")); p.setNull(3, Types.INTEGER); }
-                else { p.setNull(2, Types.INTEGER); p.setInt(3, integer(b, "zdjecieId")); }
-                p.setString(4, reason);
-                p.executeUpdate();
+            JsonObject body = body(q);
+            String reason = str(body, "powod", true);
+            boolean hasReview = body.has("recenzjaId") && !body.get("recenzjaId").isJsonNull();
+            boolean hasPhoto = body.has("zdjecieId") && !body.get("zdjecieId").isJsonNull();
+
+            if (reason.isBlank() || reason.length() > 1000 || hasReview == hasPhoto) {
+                throw new IllegalArgumentException();
             }
+
+            int targetId = integer(body, hasReview ? "recenzjaId" : "zdjecieId");
+            int reporterId = userId(q);
+
+            String ownerSql = hasReview
+                    ? "SELECT uzytkownik_id FROM recenzje WHERE id = ?"
+                    : """
+                  SELECT r.uzytkownik_id
+                  FROM zdjecia z
+                  JOIN recenzje r ON r.id = z.recenzja_id
+                  WHERE z.id = ?
+                  """;
+
+            String insertSql = """
+                INSERT INTO zgloszenia
+                    (zglaszajacy_id, recenzja_id, zdjecie_id, powod)
+                VALUES (?, ?, ?, ?)
+                """;
+
+            try (Connection c = Database.getConnection()) {
+                try (PreparedStatement owner = c.prepareStatement(ownerSql)) {
+                    owner.setInt(1, targetId);
+
+                    try (ResultSet rs = owner.executeQuery()) {
+                        if (!rs.next()) {
+                            error(r, 404, "Nie znaleziono zgłaszanego elementu");
+                            return;
+                        }
+                        if (rs.getInt("uzytkownik_id") == reporterId) {
+                            error(r, 403, "Nie możesz zgłosić własnej treści");
+                            return;
+                        }
+                    }
+                }
+
+                try (PreparedStatement insert = c.prepareStatement(insertSql)) {
+                    insert.setInt(1, reporterId);
+                    if (hasReview) {
+                        insert.setInt(2, targetId);
+                        insert.setNull(3, Types.INTEGER);
+                    } else {
+                        insert.setNull(2, Types.INTEGER);
+                        insert.setInt(3, targetId);
+                    }
+                    insert.setString(4, reason);
+                    insert.executeUpdate();
+                }
+            }
+
             json(r, 201, Map.of("message", "Wysłano zgłoszenie"));
         } catch (IllegalArgumentException | com.google.gson.JsonParseException e) {
             error(r, 400, "Podaj poprawny powód i dokładnie jedno ID recenzji lub zdjęcia");
         } catch (SQLException e) {
-            String m = String.valueOf(e.getMessage()).toLowerCase(Locale.ROOT);
-            if (m.contains("constraint") || m.contains("foreign key")) error(r, 400, "Nie znaleziono zgłaszanego elementu");
-            else serverError(r, e, "POST report", "Błąd bazy danych");
+            String message = String.valueOf(e.getMessage()).toLowerCase(Locale.ROOT);
+            if (message.contains("constraint") || message.contains("foreign key")) {
+                error(r, 400, "Nie znaleziono zgłaszanego elementu");
+            } else {
+                serverError(r, e, "POST report", "Błąd bazy danych");
+            }
         }
     }
 

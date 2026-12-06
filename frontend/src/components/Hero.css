@@ -1,3 +1,7 @@
+:root {
+    --zdjecie-domyslne-koncertu: url("https://juwenalia.krakow.pl/_next/image/?url=%2Fassets%2Fimages%2Fstrefa-plaza.webp&w=3840&q=75");
+}
+
 .hero {
     min-height: 560px;
     width: 100%;
@@ -14,8 +18,7 @@
                     rgba(35, 10, 20, 0.72) 55%,
                     rgba(35, 10, 20, 0.25) 100%
             ),
-            url("https://juwenalia.krakow.pl/_next/image/?url=%2Fassets%2Fimages%2Fstrefa-plaza.webp&w=3840&q=75")
-            center / cover no-repeat;
+            var(--zdjecie-domyslne-koncertu);
     color: #fffaf3;
 }
 

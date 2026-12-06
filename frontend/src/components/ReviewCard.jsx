@@ -22,7 +22,7 @@ function RatingRow({ label, value }) {
     );
 }
 
-export default function ReviewCard({ review, ...props }) {
+export default function ReviewCard({review, children, ...props}) {
     const r = review ?? props;
 
     const ratings = [
@@ -99,6 +99,7 @@ export default function ReviewCard({ review, ...props }) {
             <p className="review-content">
                 {r.tresc || "Brak treści opinii."}
             </p>
+            {children}
         </article>
     );
 }

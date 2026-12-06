@@ -1,160 +1,297 @@
 package pk.wieik.web.api;
 
+import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.MultipartConfig;
 import jakarta.servlet.annotation.WebServlet;
-import jakarta.servlet.http.*;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.Part;
 import pk.wieik.db.Database;
 
-import java.io.*;
-import java.nio.file.*;
-import java.sql.*;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @WebServlet("/api/photos/*")
-@MultipartConfig(fileSizeThreshold = 1024 * 1024, maxFileSize = 8 * 1024 * 1024, maxRequestSize = 9 * 1024 * 1024)
+@MultipartConfig(
+        fileSizeThreshold = 1024 * 1024,
+        maxFileSize = 8 * 1024 * 1024,
+        maxRequestSize = 9 * 1024 * 1024
+)
 public class PhotosApiServlet extends ApiServlet {
-    private Path uploadDir() {
-        return Path.of(System.getProperty("catalina.base", System.getProperty("user.home")), "data", "juverate", "uploads").toAbsolutePath().normalize();
-    }
+    private static final int MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 
     @Override
-    protected void doPost(HttpServletRequest req, HttpServletResponse res) throws IOException {
-        if (!requireLogin(req, res)) return;
-        String stored = null;
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws IOException {
+        if (!requireLogin(request, response)) return;
+
         try {
-            int reviewId = Integer.parseInt(req.getParameter("recenzjaId"));
-            Part file = req.getPart("file");
-            if (file == null || file.getSize() < 1 || file.getSize() > 8L * 1024 * 1024)
-                throw new IllegalArgumentException();
-            String ext;
-            try (InputStream probe = file.getInputStream()) {
-                byte[] header = probe.readNBytes(12);
-                boolean jpeg = header.length >= 3 && (header[0] & 0xff) == 0xff && (header[1] & 0xff) == 0xd8 && (header[2] & 0xff) == 0xff;
-                boolean png = header.length >= 8 && (header[0] & 0xff) == 0x89 && header[1] == 0x50 && header[2] == 0x4e && header[3] == 0x47 && header[4] == 0x0d && header[5] == 0x0a && header[6] == 0x1a && header[7] == 0x0a;
-                boolean webp = header.length >= 12 && header[0] == 'R' && header[1] == 'I' && header[2] == 'F' && header[3] == 'F' && header[8] == 'W' && header[9] == 'E' && header[10] == 'B' && header[11] == 'P';
-                ext = jpeg ? "jpg" : png ? "png" : webp ? "webp" : null;
+            int reviewId = parseReviewId(request);
+            Part file = request.getPart("file");
+
+            if (file == null || file.getSize() < 1 || file.getSize() > MAX_PHOTO_BYTES) {
+                error(response, 400, "Wybierz zdjęcie o rozmiarze do 8 MB");
+                return;
             }
-            if (ext == null) throw new IllegalArgumentException("Nieobsługiwany format obrazu");
-            try (Connection c = Database.getConnection(); PreparedStatement check = c.prepareStatement("SELECT uzytkownik_id FROM recenzje WHERE id=? AND widoczna=1")) {
-                check.setInt(1, reviewId);
-                try (ResultSet rs = check.executeQuery()) {
-                    if (!rs.next()) {
-                        error(res, 404, "Nie znaleziono recenzji");
-                        return;
-                    }
-                    if (rs.getInt(1) != userId(req) && !admin(req)) {
-                        error(res, 403, "Możesz dodawać zdjęcia tylko do własnej recenzji");
-                        return;
-                    }
-                }
-                Files.createDirectories(uploadDir());
-                stored = UUID.randomUUID() + "." + ext;
-                Path dest = uploadDir().resolve(stored).normalize();
-                if (!dest.getParent().equals(uploadDir())) throw new IllegalArgumentException();
-                try (InputStream in = file.getInputStream()) {
-                    Files.copy(in, dest, StandardCopyOption.REPLACE_EXISTING);
-                }
-                try (PreparedStatement insert = c.prepareStatement("INSERT INTO zdjecia(recenzja_id,klucz_pliku) VALUES(?,?)")) {
-                    insert.setInt(1, reviewId);
-                    insert.setString(2, stored);
-                    insert.executeUpdate();
-                    try (Statement s = c.createStatement(); ResultSet id = s.executeQuery("SELECT last_insert_rowid()")) {
-                        id.next();
-                        json(res, 201, java.util.Map.of("id", id.getInt(1), "url", "/api/photos/" + id.getInt(1)));
-                    }
+
+            byte[] data;
+            try (InputStream input = file.getInputStream()) {
+                data = input.readNBytes(MAX_PHOTO_BYTES + 1);
+            }
+
+            if (data.length == 0 || data.length > MAX_PHOTO_BYTES) {
+                error(response, 400, "Wybierz zdjęcie o rozmiarze do 8 MB");
+                return;
+            }
+
+            String mimeType = detectImageType(data);
+            String sql = """
+                    INSERT INTO zdjecia (recenzja_id, klucz_pliku, typ_mime, dane)
+                    SELECT id, ?, ?, ?
+                    FROM recenzje
+                    WHERE id = ? AND widoczna = 1
+                      AND (uzytkownik_id = ? OR ? = 1)
+                    RETURNING id
+                    """;
+
+            Integer photoId = null;
+            try (Connection connection = Database.getConnection();
+                 PreparedStatement statement = connection.prepareStatement(sql)) {
+                statement.setString(1, UUID.randomUUID().toString());
+                statement.setString(2, mimeType);
+                statement.setBytes(3, data);
+                statement.setInt(4, reviewId);
+                statement.setInt(5, userId(request));
+                statement.setInt(6, admin(request) ? 1 : 0);
+
+                try (ResultSet result = statement.executeQuery()) {
+                    if (result.next()) photoId = result.getInt("id");
                 }
             }
+
+            if (photoId == null) {
+                error(response, 404, "Nie znaleziono recenzji dostępnej do dodania zdjęcia");
+                return;
+            }
+
+            json(response, 201, photoLink(photoId));
         } catch (IllegalArgumentException e) {
-            if (stored != null) Files.deleteIfExists(uploadDir().resolve(stored));
-            error(res, 400, "Dozwolone są prawidłowe pliki JPG/JPEG, PNG lub WEBP do 8 MB oraz poprawne recenzjaId");
-        } catch (Exception e) {
-            if (stored != null) Files.deleteIfExists(uploadDir().resolve(stored));
-            if (e instanceof SQLException) serverError(res, (SQLException) e, "Upload photo", "Błąd bazy danych");
-            else if (e instanceof jakarta.servlet.ServletException) error(res, 400, "Nieprawidłowe przesłanie pliku");
-            else throw new IOException(e);
+            error(response, 400, e.getMessage());
+        } catch (IllegalStateException | ServletException e) {
+            error(response, 400, "Nie udało się odczytać pliku. Limit zdjęcia to 8 MB.");
+        } catch (SQLException e) {
+            serverError(response, e, "Upload photo", "Nie udało się zapisać zdjęcia");
         }
     }
 
     @Override
-    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {
-        String route = req.getPathInfo();
-        if (route == null || route.equals("/")) {
-            try {
-                int reviewId = Integer.parseInt(req.getParameter("recenzjaId"));
-                try (Connection c = Database.getConnection(); PreparedStatement p = c.prepareStatement("SELECT id FROM zdjecia WHERE recenzja_id=? AND widoczne=1 ORDER BY id")) {
-                    p.setInt(1, reviewId);
-                    try (ResultSet rs = p.executeQuery()) {
-                        java.util.List<java.util.Map<String, Object>> rows = new java.util.ArrayList<>();
-                        while (rs.next())
-                            rows.add(java.util.Map.of("id", rs.getInt(1), "url", "/api/photos/" + rs.getInt(1)));
-                        json(res, 200, rows);
-                    }
-                }
-            } catch (NumberFormatException e) {
-                error(res, 400, "Podaj poprawne recenzjaId");
-            } catch (SQLException e) {
-                serverError(res, e, "List review photos", "Błąd bazy danych");
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+            throws IOException {
+        try {
+            String path = request.getPathInfo();
+            if (path == null || "/".equals(path)) {
+                listPhotos(parseReviewId(request), response);
+            } else {
+                sendPhoto(pathId(request), response);
             }
+        } catch (IllegalArgumentException e) {
+            error(response, 400, e.getMessage());
+        } catch (SQLException e) {
+            serverError(response, e, "GET photos", "Nie udało się pobrać zdjęć");
+        }
+    }
+
+    private void listPhotos(int reviewId, HttpServletResponse response)
+            throws SQLException, IOException {
+        String sql = """
+                SELECT z.id
+                FROM zdjecia z
+                JOIN recenzje r ON r.id = z.recenzja_id
+                WHERE z.recenzja_id = ? AND z.widoczne = 1 AND r.widoczna = 1
+                ORDER BY z.id
+                """;
+
+        List<Map<String, Object>> photos = new ArrayList<>();
+        try (Connection connection = Database.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, reviewId);
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    photos.add(photoLink(result.getInt("id")));
+                }
+            }
+        }
+
+        json(response, 200, photos);
+    }
+
+    private void sendPhoto(int photoId, HttpServletResponse response)
+            throws SQLException, IOException {
+        String sql = """
+                SELECT z.klucz_pliku, z.typ_mime, z.dane
+                FROM zdjecia z
+                JOIN recenzje r ON r.id = z.recenzja_id
+                WHERE z.id = ? AND z.widoczne = 1 AND r.widoczna = 1
+                """;
+
+        String key;
+        String mimeType;
+        byte[] data;
+
+        try (Connection connection = Database.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, photoId);
+
+            try (ResultSet result = statement.executeQuery()) {
+                if (!result.next()) {
+                    error(response, 404, "Nie znaleziono zdjęcia");
+                    return;
+                }
+
+                key = result.getString("klucz_pliku");
+                mimeType = result.getString("typ_mime");
+                data = result.getBytes("dane");
+            }
+        }
+
+        response.setHeader("X-Content-Type-Options", "nosniff");
+
+        if (data != null) {
+            response.setContentType(mimeType);
+            response.setContentLength(data.length);
+            response.getOutputStream().write(data);
             return;
         }
-        try {
-            int id = pathId(req);
-            String key;
-            try (Connection c = Database.getConnection(); PreparedStatement p = c.prepareStatement("SELECT z.klucz_pliku FROM zdjecia z JOIN recenzje r ON r.id=z.recenzja_id WHERE z.id=? AND z.widoczne=1 AND r.widoczna=1")) {
-                p.setInt(1, id);
-                try (ResultSet rs = p.executeQuery()) {
-                    if (!rs.next()) {
-                        error(res, 404, "Nie znaleziono zdjęcia");
-                        return;
-                    }
-                    key = rs.getString(1);
-                }
-            }
-            Path path = uploadDir().resolve(key).normalize();
-            if (!path.getParent().equals(uploadDir()) || !Files.isRegularFile(path)) {
-                error(res, 404, "Nie znaleziono pliku");
-                return;
-            }
-            String type = key.endsWith(".png") ? "image/png" : key.endsWith(".webp") ? "image/webp" : "image/jpeg";
-            res.setContentType(type);
-            res.setHeader("X-Content-Type-Options", "nosniff");
-            res.setContentLengthLong(Files.size(path));
-            try (InputStream in = Files.newInputStream(path); OutputStream out = res.getOutputStream()) {
-                in.transferTo(out);
-            }
-        } catch (IllegalArgumentException e) {
-            error(res, 400, e.getMessage());
-        } catch (SQLException e) {
-            serverError(res, e, "GET photo", "Błąd bazy danych");
+
+        // Zdjęcia dodane przed migracją są nadal w katalogu uploads.
+        Path path = legacyPhotoPath(key);
+        if (path == null || !Files.isRegularFile(path)) {
+            error(response, 404, "Nie znaleziono pliku zdjęcia");
+            return;
         }
+
+        String legacyMimeType = key.endsWith(".png") ? "image/png"
+                : key.endsWith(".webp") ? "image/webp" : "image/jpeg";
+        response.setContentType(legacyMimeType);
+        response.setContentLengthLong(Files.size(path));
+        Files.copy(path, response.getOutputStream());
     }
 
     @Override
-    protected void doDelete(HttpServletRequest req, HttpServletResponse res) throws IOException {
-        if (!requireAdmin(req, res)) return;
+    protected void doDelete(HttpServletRequest request, HttpServletResponse response)
+            throws IOException {
+        if (!requireLogin(request, response)) return;
+
         try {
-            int id = pathId(req);
+            int photoId = pathId(request);
+            String sql = """
+                    DELETE FROM zdjecia
+                    WHERE id = ?
+                      AND (? = 1 OR recenzja_id IN (
+                          SELECT id FROM recenzje WHERE uzytkownik_id = ?
+                      ))
+                    RETURNING klucz_pliku, dane IS NULL AS plik_na_dysku
+                    """;
+
             String key = null;
-            try (Connection c = Database.getConnection(); PreparedStatement q = c.prepareStatement("SELECT klucz_pliku FROM zdjecia WHERE id=?")) {
-                q.setInt(1, id);
-                try (ResultSet rs = q.executeQuery()) {
-                    if (rs.next()) key = rs.getString(1);
+            boolean legacyFile = false;
+
+            try (Connection connection = Database.getConnection();
+                 PreparedStatement statement = connection.prepareStatement(sql)) {
+                statement.setInt(1, photoId);
+                statement.setInt(2, admin(request) ? 1 : 0);
+                statement.setInt(3, userId(request));
+
+                try (ResultSet result = statement.executeQuery()) {
+                    if (result.next()) {
+                        key = result.getString("klucz_pliku");
+                        legacyFile = result.getInt("plik_na_dysku") == 1;
+                    }
                 }
             }
+
             if (key == null) {
-                error(res, 404, "Nie znaleziono zdjęcia");
+                error(response, 404, "Nie znaleziono zdjęcia dostępnego do usunięcia");
                 return;
             }
-            try (Connection c = Database.getConnection(); PreparedStatement p = c.prepareStatement("DELETE FROM zdjecia WHERE id=?")) {
-                p.setInt(1, id);
-                p.executeUpdate();
+
+            if (legacyFile) {
+                Path path = legacyPhotoPath(key);
+                if (path != null) {
+                    try {
+                        Files.deleteIfExists(path);
+                    } catch (IOException e) {
+                        getServletContext().log("Nie udało się usunąć starego pliku zdjęcia", e);
+                    }
+                }
             }
-            Files.deleteIfExists(uploadDir().resolve(key));
-            json(res, 200, java.util.Map.of("message", "Usunięto zdjęcie"));
+
+            json(response, 200, Map.of("message", "Usunięto zdjęcie"));
         } catch (IllegalArgumentException e) {
-            error(res, 400, e.getMessage());
+            error(response, 400, e.getMessage());
         } catch (SQLException e) {
-            serverError(res, e, "DELETE photo", "Błąd bazy danych");
+            serverError(response, e, "DELETE photo", "Nie udało się usunąć zdjęcia");
         }
+    }
+
+    private int parseReviewId(HttpServletRequest request) {
+        try {
+            int reviewId = Integer.parseInt(request.getParameter("recenzjaId"));
+            if (reviewId > 0) return reviewId;
+        } catch (NumberFormatException ignored) {
+            // Obsługuje również brak parametru.
+        }
+        throw new IllegalArgumentException("Podaj poprawne recenzjaId");
+    }
+
+    private Map<String, Object> photoLink(int photoId) {
+        return Map.of("id", photoId, "url", "/api/photos/" + photoId);
+    }
+
+    private Path legacyPhotoPath(String key) {
+        Path directory = Path.of(
+                System.getProperty("catalina.base", System.getProperty("user.home")),
+                "data", "juverate", "uploads"
+        ).toAbsolutePath().normalize();
+
+        Path file = directory.resolve(key).normalize();
+        return directory.equals(file.getParent()) ? file : null;
+    }
+
+    static String detectImageType(byte[] data) {
+        if (matchesBytes(data, 0, 0xff, 0xd8, 0xff)) {
+            return "image/jpeg";
+        }
+
+        if (matchesBytes(data, 0, 0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a)) {
+            return "image/png";
+        }
+
+        if (matchesBytes(data, 0, 'R', 'I', 'F', 'F')
+                && matchesBytes(data, 8, 'W', 'E', 'B', 'P')) {
+            return "image/webp";
+        }
+
+        throw new IllegalArgumentException("Obsługiwane formaty zdjęć to JPG, PNG i WEBP");
+    }
+
+    private static boolean matchesBytes(byte[] data, int offset, int... signature) {
+        if (data.length < offset + signature.length) return false;
+
+        for (int i = 0; i < signature.length; i++) {
+            if ((data[offset + i] & 0xff) != signature[i]) return false;
+        }
+
+        return true;
     }
 }

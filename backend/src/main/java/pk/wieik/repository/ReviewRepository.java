@@ -16,22 +16,34 @@ public class ReviewRepository {
 
     private static final String SELECT = "SELECT r.id,r.koncert_id,r.uzytkownik_id,u.email,r.tresc,r.ocena_wystepu,r.ocena_naglosnienia,r.ocena_atmosfery,r.utworzono,r.widoczna FROM recenzje r JOIN uzytkownicy u ON u.id=r.uzytkownik_id ";
 
-    public List<ReviewRow> findAll(Integer concertId, boolean includeHidden) throws SQLException {
-        String sql = SELECT + "WHERE (?=1 OR r.widoczna=1) AND (? IS NULL OR r.koncert_id=?) ORDER BY r.utworzono DESC";
-        try (Connection c = Database.getConnection(); PreparedStatement p = c.prepareStatement(sql)) {
+    public List<ReviewRow> findAll(Integer concertId, boolean includeHidden, Integer viewerId)
+            throws SQLException {
+        String sql = SELECT + """
+            WHERE (? = 1 OR r.widoczna = 1 OR r.uzytkownik_id = ?)
+              AND (? IS NULL OR r.koncert_id = ?)
+            ORDER BY r.utworzono DESC
+            """;
+
+        try (Connection c = Database.getConnection();
+             PreparedStatement p = c.prepareStatement(sql)) {
             p.setInt(1, includeHidden ? 1 : 0);
+
+            if (viewerId == null) p.setNull(2, Types.INTEGER);
+            else p.setInt(2, viewerId);
+
             if (concertId == null) {
-                p.setNull(2, Types.INTEGER);
                 p.setNull(3, Types.INTEGER);
+                p.setNull(4, Types.INTEGER);
             } else {
-                p.setInt(2, concertId);
                 p.setInt(3, concertId);
+                p.setInt(4, concertId);
             }
-            List<ReviewRow> a = new ArrayList<>();
+
+            List<ReviewRow> reviews = new ArrayList<>();
             try (ResultSet r = p.executeQuery()) {
-                while (r.next()) a.add(row(r));
+                while (r.next()) reviews.add(row(r));
             }
-            return a;
+            return reviews;
         }
     }
 

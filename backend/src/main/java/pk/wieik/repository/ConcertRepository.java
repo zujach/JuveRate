@@ -8,11 +8,33 @@ import java.util.*;
 public class ConcertRepository {
     public record ConcertRow(int id, String artysta, String festiwal, String scena, String miasto, String dataKoncertu,
                              String godzina, String miejsce, int rok, String opis, int liczbaRecenzji,
-                             Double sredniaOcena) {
+                             Double sredniaOcena, String image) {
     }
 
+    private static final String SELECT_CONCERT = """
+        SELECT id, artysta, festiwal, scena, miasto, data_koncertu, godzina,
+               miejsce, rok, opis, liczba_recenzji, srednia_ocena,
+               CASE WHEN EXISTS (
+                   SELECT 1
+                   FROM koncerty k
+                   WHERE k.id = katalog_koncertow.id
+                     AND k.okladka_dane IS NOT NULL
+               ) THEN '/api/concerts/' || id || '/cover' END AS image
+        FROM katalog_koncertow
+        """;
+
     public List<ConcertRow> findAll(String search, String city, Integer festivalId) throws SQLException {
-        String sql = "SELECT id,artysta,festiwal,scena,miasto,data_koncertu,godzina,miejsce,rok,opis,liczba_recenzji,srednia_ocena FROM katalog_koncertow WHERE (? IS NULL OR artysta LIKE ? OR festiwal LIKE ?) AND (? IS NULL OR miasto LIKE ?) AND (? IS NULL OR id IN (SELECT k.id FROM koncerty k JOIN sceny s ON s.id=k.scena_id WHERE s.festiwal_id=?)) ORDER BY data_koncertu,godzina,id";
+        String sql = SELECT_CONCERT + """
+        WHERE (? IS NULL OR artysta LIKE ? OR festiwal LIKE ?)
+          AND (? IS NULL OR miasto LIKE ?)
+          AND (? IS NULL OR id IN (
+              SELECT k.id
+              FROM koncerty k
+              JOIN sceny s ON s.id = k.scena_id
+              WHERE s.festiwal_id = ?
+          ))
+        ORDER BY data_koncertu, godzina, id
+        """;
         try (Connection c = Database.getConnection(); PreparedStatement p = c.prepareStatement(sql)) {
             String q = search == null || search.isBlank() ? null : "%" + search.trim() + "%";
             p.setString(1, q);
@@ -41,8 +63,12 @@ public class ConcertRepository {
     }
 
     public Optional<ConcertRow> findById(int id) throws SQLException {
-        try (Connection c = Database.getConnection(); PreparedStatement p = c.prepareStatement("SELECT id,artysta,festiwal,scena,miasto,data_koncertu,godzina,miejsce,rok,opis,liczba_recenzji,srednia_ocena FROM katalog_koncertow WHERE id=?")) {
+        String sql = SELECT_CONCERT + " WHERE id = ?";
+
+        try (Connection c = Database.getConnection();
+             PreparedStatement p = c.prepareStatement(sql)) {
             p.setInt(1, id);
+
             try (ResultSet r = p.executeQuery()) {
                 return r.next() ? Optional.of(row(r)) : Optional.empty();
             }
@@ -52,7 +78,7 @@ public class ConcertRepository {
     private ConcertRow row(ResultSet r) throws SQLException {
         double avg = r.getDouble("srednia_ocena");
         Double srednia = r.wasNull() ? null : avg;
-        return new ConcertRow(r.getInt("id"), r.getString("artysta"), r.getString("festiwal"), r.getString("scena"), r.getString("miasto"), r.getString("data_koncertu"), r.getString("godzina"), r.getString("miejsce"), r.getInt("rok"), r.getString("opis"), r.getInt("liczba_recenzji"), srednia);
+        return new ConcertRow(r.getInt("id"), r.getString("artysta"), r.getString("festiwal"), r.getString("scena"), r.getString("miasto"), r.getString("data_koncertu"), r.getString("godzina"), r.getString("miejsce"), r.getInt("rok"), r.getString("opis"), r.getInt("liczba_recenzji"), srednia, r.getString("image"));
     }
 
     public int create(int a, int s, String d, String h, String opis) throws SQLException {

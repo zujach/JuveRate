@@ -89,3 +89,8 @@
     justify-content: center;
     text-decoration: none;
 }
+
+.concert-image-placeholder {
+    height: 100%;
+    background: var(--zdjecie-domyslne-koncertu) center / cover no-repeat;
+}

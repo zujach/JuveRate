@@ -14,21 +14,28 @@ import java.util.*;
 public class ReviewsApiServlet extends ApiServlet {
     private final ReviewRepository repo = new ReviewRepository();
 
+    @Override
     protected void doGet(HttpServletRequest q, HttpServletResponse r) throws IOException {
         try {
-            boolean hidden = admin(q)
-                    && "true".equals(q.getParameter("includeHidden")); hidden = admin(q);
-            String p = q.getPathInfo();
-            if (p == null || p.equals("/")) {
-                String v = q.getParameter("concertId");
-                Integer cid = v == null ? null : positive(v);
-                json(r, 200, repo.findAll(cid, hidden));
+            boolean includeHidden = admin(q) && "true".equals(q.getParameter("includeHidden"));
+            String path = q.getPathInfo();
+
+            if (path == null || "/".equals(path)) {
+                String value = q.getParameter("concertId");
+                Integer concertId = value == null ? null : positive(value);
+
+                boolean includeOwn = "true".equals(q.getParameter("includeOwn"));
+                if (includeOwn && !requireLogin(q, r)) return;
+                if (includeOwn) r.setHeader("Cache-Control", "private, no-store");
+
+                Integer viewerId = includeOwn ? userId(q) : null;
+                json(r, 200, repo.findAll(concertId, includeHidden, viewerId));
                 return;
             }
-            int id = pathId(q);
-            var x = repo.findById(id, hidden);
-            if (x.isEmpty()) error(r, 404, "Nie znaleziono recenzji");
-            else json(r, 200, x.get());
+
+            var review = repo.findById(pathId(q), includeHidden);
+            if (review.isEmpty()) error(r, 404, "Nie znaleziono recenzji");
+            else json(r, 200, review.get());
         } catch (IllegalArgumentException e) {
             error(r, 400, e.getMessage());
         } catch (SQLException e) {

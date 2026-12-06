@@ -132,3 +132,67 @@
         width: 100%;
     }
 }
+
+.concert-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 32px;
+    color: #4b1729;
+}
+
+.concert-pagination button {
+    min-height: 40px;
+    padding: 8px 14px;
+    border: 1px solid #4b1729;
+    border-radius: 8px;
+    background: #fffaf3;
+    color: #4b1729;
+    font: inherit;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.concert-pagination button:hover:not(:disabled) {
+    background: #4b1729;
+    color: #fffaf3;
+}
+
+.concert-pagination button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+@media (max-width: 600px) {
+    .concert-pagination {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        max-width: 360px;
+        margin: 24px auto 0;
+    }
+
+    .concert-pagination > span {
+        grid-column: 1 / -1;
+        grid-row: 1;
+        text-align: center;
+        font-size: 14px;
+    }
+
+    .concert-pagination > button {
+        grid-row: 2;
+        min-height: 44px;
+        padding: 8px 6px;
+        font-size: 14px;
+    }
+
+    .concert-pagination > button:first-child {
+        grid-column: 1;
+    }
+
+    .concert-pagination > button:last-child {
+        grid-column: 2;
+    }
+}

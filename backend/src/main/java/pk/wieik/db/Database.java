@@ -19,6 +19,8 @@ public final class Database {
     public static void initialize() throws IOException,SQLException {
         Files.createDirectories(DB_FILE.getParent());
         executeResource("/schemat.sql",false);
+        migratePhotoColumns();
+        migrateConcertCoverColumns();
         migrateReportStatuses();
         executeResource("/juverate-juwenalia-2026.sql",true);
         seedLocalAccounts();
@@ -74,4 +76,78 @@ public final class Database {
             }
         } catch(IllegalArgumentException e){throw new SQLException("Nie udało się utworzyć kont demonstracyjnych",e);}
     }
+    private static void migratePhotoColumns() throws SQLException {
+        try (Connection connection = getConnection();
+             Statement statement = connection.createStatement()) {
+
+            boolean hasMime = false;
+            boolean hasData = false;
+
+            try (ResultSet columns = statement.executeQuery("PRAGMA table_info(zdjecia)")) {
+                while (columns.next()) {
+                    String name = columns.getString("name");
+                    if ("typ_mime".equals(name)) hasMime = true;
+                    if ("dane".equals(name)) hasData = true;
+                }
+            }
+
+            if (!hasMime) {
+                statement.executeUpdate("""
+                ALTER TABLE zdjecia ADD COLUMN typ_mime TEXT
+                CHECK (typ_mime IN ('image/jpeg', 'image/png', 'image/webp'))
+                """);
+            }
+
+            if (!hasData) {
+                statement.executeUpdate("""
+                ALTER TABLE zdjecia ADD COLUMN dane BLOB
+                CHECK (length(dane) BETWEEN 1 AND 8388608)
+                """);
+            }
+        }
+    }
+    private static void migrateConcertCoverColumns() throws SQLException {
+        try (Connection connection = getConnection();
+             Statement statement = connection.createStatement()) {
+
+            boolean hasCoverData = false;
+            boolean hasCoverMimeType = false;
+
+            try (ResultSet columns = statement.executeQuery(
+                    "PRAGMA table_info(koncerty)")) {
+                while (columns.next()) {
+                    String name = columns.getString("name");
+
+                    if ("okladka_dane".equals(name)) {
+                        hasCoverData = true;
+                    }
+                    if ("okladka_typ_mime".equals(name)) {
+                        hasCoverMimeType = true;
+                    }
+                }
+            }
+
+            if (!hasCoverData) {
+                statement.executeUpdate("""
+                ALTER TABLE koncerty
+                ADD COLUMN okladka_dane BLOB
+                CHECK (
+                    okladka_dane IS NULL
+                    OR (typeof(okladka_dane) = 'blob'
+                        AND length(okladka_dane) BETWEEN 1 AND 8388608)
+                )
+                """);
+            }
+
+            if (!hasCoverMimeType) {
+                statement.executeUpdate("""
+                ALTER TABLE koncerty
+                ADD COLUMN okladka_typ_mime TEXT
+                CHECK (okladka_typ_mime IN ('image/jpeg', 'image/png', 'image/webp'))
+                CHECK ((okladka_dane IS NULL) = (okladka_typ_mime IS NULL))
+                """);
+            }
+        }
+    }
+
 }

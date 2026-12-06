@@ -33,7 +33,8 @@ import {
     createScene,
     createArtist,
     getAdminStats,
-    getAdminRanking
+    getAdminRanking,
+    uploadConcertCover
 } from "../api/api";
 import "./Admin.css";
 
@@ -190,6 +191,8 @@ function ConcertManagement() {
     const [form, setForm] = useState({artystaId: "", scenaId: "", dataKoncertu: "", godzina: "20:00", opis: ""});
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
+    const [savingCover, setSavingCover] = useState(false);
+    const [coverName, setCoverName] = useState("");
 
     async function load() {
         try {
@@ -209,14 +212,69 @@ function ConcertManagement() {
 
     async function add(e) {
         e.preventDefault();
+        if (savingCover) return;
+
+        const formElement = e.currentTarget;
+        const cover = new FormData(formElement).get("cover");
+
+        setSavingCover(true);
         setError("");
+        setSuccess("");
+
         try {
-            await createConcert({...form, artystaId: Number(form.artystaId), scenaId: Number(form.scenaId)});
+            const created = await createConcert({
+                ...form,
+                artystaId: Number(form.artystaId),
+                scenaId: Number(form.scenaId)
+            });
+
+            formElement.reset();
+            setForm({
+                artystaId: "",
+                scenaId: "",
+                dataKoncertu: "",
+                godzina: "20:00",
+                opis: ""
+            });
             setSuccess("Dodano koncert.");
-            setForm({artystaId: "", scenaId: "", dataKoncertu: "", godzina: "20:00", opis: ""});
+
+            if (cover?.size) {
+                try {
+                    await uploadConcertCover(created.id, cover);
+                    setSuccess("Dodano koncert z okładką.");
+                } catch (e) {
+                    setError(`Koncert został zapisany. Okładkę możesz dodać z listy koncertów. ${e.message}`);
+                }
+            }
+
             await load();
         } catch (e) {
             setError(e.message);
+        } finally {
+            setSavingCover(false);
+        }
+    }
+
+    async function changeCover(concertId, event) {
+        const input = event.currentTarget;
+        const file = input.files?.[0];
+        if (!file || savingCover) return;
+
+        setSavingCover(true);
+        setError("");
+        setSuccess("");
+
+        try {
+            const {image} = await uploadConcertCover(concertId, file);
+            setConcerts(current => current.map(concert =>
+                concert.id === concertId ? {...concert, image} : concert
+            ));
+            setSuccess("Zapisano okładkę koncertu.");
+        } catch (e) {
+            setError(e.message);
+        } finally {
+            input.value = "";
+            setSavingCover(false);
         }
     }
 
@@ -250,13 +308,51 @@ function ConcertManagement() {
                 godzina: e.target.value
             })}/></label><label>Opis<textarea rows="3" value={form.opis}
                                               onChange={e => setForm({...form, opis: e.target.value})}/></label>
-            <button>Dodaj koncert</button>
+            <label className="admin-cover-field admin-concert-cover">
+                <input
+                    type="file"
+                    name="cover"
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={savingCover}
+                    onChange={event => setCoverName(event.target.files?.[0]?.name ?? "")}
+                />
+                <span>{coverName ? "Zmień okładkę" : "Dodaj okładkę"}</span>
+                {coverName && <small>{coverName}</small>}
+            </label>
+            <button type="submit" disabled={savingCover}>
+                {savingCover ? "Zapisywanie..." : "Dodaj koncert"}
+            </button>
         </form>
-        <div className="admin-panel"><h2>Koncerty w bazie ({concerts.length})</h2>{concerts.map(c => <div
-            className="review-admin-row" key={c.id}>
-            <div><b>{c.artysta}</b><p>{c.festiwal} · {c.scena} · {c.dataKoncertu} {c.godzina}</p></div>
-            <button className="danger" onClick={() => remove(c.id)}><Trash2 size={15}/> Usuń</button>
-        </div>)}</div>
+        <div className="admin-panel">
+            <h2>Koncerty w bazie ({concerts.length})</h2>
+
+            {concerts.map(c => (
+                <div className="review-admin-row admin-concert-row" key={c.id}>
+                    <div className="admin-concert-info">
+                        <b>{c.artysta}</b>
+                        <p>{c.festiwal} · {c.scena} · {c.dataKoncertu} {c.godzina}</p>
+                    </div>
+
+                    <label className="admin-concert-cover">
+                        <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            disabled={savingCover}
+                            onChange={event => changeCover(c.id, event)}
+                        />
+                        <span>{c.image ? "Podmień okładkę" : "Dodaj okładkę"}</span>
+                    </label>
+
+                    <button
+                        type="button"
+                        className="danger admin-concert-delete"
+                        onClick={() => remove(c.id)}
+                    >
+                        <Trash2 size={15} /> Usuń
+                    </button>
+                </div>
+            ))}
+        </div>
     </>
 }
 
@@ -299,7 +395,7 @@ function Catalog() {
 
     return <><h1>Baza festiwali, scen i artystów</h1><p className="admin-lead">Dodawaj elementy katalogu, z których
         korzysta formularz koncertu.</p><Notice error={error} success={success}/>
-        <div className="admin-columns">
+        <div className="admin-columns admin-catalog-forms">
             <form className="admin-panel admin-form" onSubmit={e => {
                 e.preventDefault();
                 submit(() => createFestival({...festival, rok: Number(festival.rok)}), "Dodano festiwal.");

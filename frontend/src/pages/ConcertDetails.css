@@ -164,3 +164,175 @@
         grid-column: auto
     }
 }
+
+.review-form .review-editor-wide,
+.review-editor-actions {
+    grid-column: 1 / -1;
+}
+
+.review-editor-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+.review-editor-actions .report-button {
+    margin: 0;
+}
+
+.review-card .review-form {
+    margin: 16px 0 0;
+}
+
+.review-gallery {
+    margin: 16px 0 10px;
+}
+
+.review-gallery-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(94px, 1fr));
+    gap: 10px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.review-gallery-thumbnail {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: 8px;
+    background: #e8ddd2;
+    cursor: zoom-in;
+}
+
+.review-gallery-thumbnail img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.review-gallery-remove {
+    margin-top: 6px;
+    padding: 4px 8px;
+    border: 1px solid #b98b75;
+    border-radius: 6px;
+    color: #633047;
+    background: transparent;
+    cursor: pointer;
+}
+
+.review-gallery-dialog {
+    box-sizing: border-box;
+    max-width: min(94vw, 880px);
+    padding: 12px;
+    border: 0;
+    border-radius: 12px;
+    color: #4b1729;
+    background: #fffaf3;
+}
+
+.review-gallery-dialog::backdrop {
+    background: rgb(25 12 17 / 78%);
+}
+
+.review-gallery-dialog button {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    margin: 0 0 8px auto;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: #4b1729;
+    font-size: 28px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.review-gallery-dialog button:hover {
+    background: #e8ddd2;
+}
+
+.review-gallery-dialog img {
+    display: block;
+    max-width: 100%;
+    max-height: 78vh;
+    margin: auto;
+    object-fit: contain;
+}
+
+.review-gallery-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    margin-top: 10px;
+}
+
+.review-gallery-dialog .review-gallery-controls button {
+    margin: 0;
+    font-size: 22px;
+}
+
+.review-gallery-controls button:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.concert-details-header {
+    padding-bottom: 20px;
+}
+
+.concert-details-reviews {
+    padding-top: 24px;
+}
+
+.review-photo-picker {
+    position: relative;
+}
+
+.review-photo-picker input[type="file"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.review-photo-button {
+    justify-self: start;
+    padding: 9px 13px;
+    border: 1px solid #51182e;
+    border-radius: 8px;
+    background: #fffaf3;
+    color: #51182e;
+    font-size: 0.875rem;
+    cursor: pointer;
+}
+
+.review-photo-picker:hover .review-photo-button {
+    background: #f3e7e9;
+}
+
+.review-photo-picker input:focus-visible + .review-photo-button {
+    outline: 2px solid #51182e;
+    outline-offset: 3px;
+}
+
+.review-photo-picker input:disabled + .review-photo-button {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.review-photo-picker small {
+    color: #796a61;
+    font-weight: 400;
+    overflow-wrap: anywhere;
+}

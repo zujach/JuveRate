@@ -27,19 +27,14 @@ export const getConcert = id => request(`/concerts/${id}`);
 export const createConcert = data => request("/concerts", json("POST", data));
 export const updateConcert = (id, data) => request(`/concerts/${id}`, json("PUT", data));
 export const deleteConcert = id => request(`/concerts/${id}`, {method: "DELETE"});
-export const getReviews = (concertId, includeHidden = false) => {
+export const getReviews = (concertId, includeHidden = false, includeOwn = false) => {
     const params = new URLSearchParams();
 
-    if (concertId) {
-        params.set("concertId", concertId);
-    }
-
-    if (includeHidden) {
-        params.set("includeHidden", "true");
-    }
+    if (concertId) params.set("concertId", concertId);
+    if (includeHidden) params.set("includeHidden", "true");
+    if (includeOwn) params.set("includeOwn", "true");
 
     const query = params.toString();
-
     return request(`/reviews${query ? `?${query}` : ""}`);
 };
 export const createReview = data => request("/reviews", json("POST", data));
@@ -76,4 +71,16 @@ export async function uploadReviewPhoto(reviewId, file) {
     body.append('recenzjaId', String(reviewId));
     body.append('file', file);
     return request('/photos', {method: 'POST', body});
+}
+export const deleteReviewPhoto = id =>
+    request(`/photos/${id}`, {method: "DELETE"});
+
+export function uploadConcertCover(concertId, file) {
+    const body = new FormData();
+    body.append("file", file);
+
+    return request(`/concerts/${concertId}/cover`, {
+        method: "POST",
+        body
+    });
 }

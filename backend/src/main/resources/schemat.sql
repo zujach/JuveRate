@@ -14,12 +14,21 @@ CREATE TABLE IF NOT EXISTS sceny (
  nazwa TEXT NOT NULL, miejsce TEXT NOT NULL, UNIQUE(festiwal_id,nazwa)
 );
 CREATE TABLE IF NOT EXISTS artysci (id INTEGER PRIMARY KEY, nazwa TEXT NOT NULL COLLATE NOCASE UNIQUE);
+
 CREATE TABLE IF NOT EXISTS koncerty (
- id INTEGER PRIMARY KEY, artysta_id INTEGER NOT NULL REFERENCES artysci(id),
- scena_id INTEGER NOT NULL REFERENCES sceny(id), data_koncertu TEXT NOT NULL CHECK(date(data_koncertu,'+0 days') IS data_koncertu),
- godzina TEXT NOT NULL CHECK(godzina GLOB '[0-2][0-9]:[0-5][0-9]' AND godzina<'24:00'),
- opis TEXT NOT NULL DEFAULT '', UNIQUE(artysta_id,scena_id,data_koncertu,godzina)
-);
+    id INTEGER PRIMARY KEY,
+    artysta_id INTEGER NOT NULL REFERENCES artysci(id),
+    scena_id INTEGER NOT NULL REFERENCES sceny(id),
+    data_koncertu TEXT NOT NULL CHECK (date(data_koncertu, '+0 days') IS data_koncertu),
+    godzina TEXT NOT NULL CHECK (godzina GLOB '[0-2][0-9]:[0-5][0-9]' AND godzina < '24:00'),
+    opis TEXT NOT NULL DEFAULT '',
+    okladka_dane BLOB CHECK ( okladka_dane IS NULL OR (typeof(okladka_dane) = 'blob'AND length(okladka_dane) BETWEEN 1 AND 8388608)),
+    okladka_typ_mime TEXT CHECK (okladka_typ_mime IN ('image/jpeg', 'image/png', 'image/webp')),
+
+    CHECK ((okladka_dane IS NULL) = (okladka_typ_mime IS NULL)),
+    UNIQUE (artysta_id, scena_id, data_koncertu, godzina)
+    );
+
 CREATE TABLE IF NOT EXISTS recenzje (
  id INTEGER PRIMARY KEY, koncert_id INTEGER NOT NULL REFERENCES koncerty(id) ON DELETE CASCADE,
  uzytkownik_id INTEGER NOT NULL REFERENCES uzytkownicy(id), tresc TEXT NOT NULL CHECK(length(trim(tresc))>0),
@@ -30,8 +39,13 @@ CREATE TABLE IF NOT EXISTS recenzje (
  UNIQUE(koncert_id,uzytkownik_id)
 );
 CREATE TABLE IF NOT EXISTS zdjecia (
- id INTEGER PRIMARY KEY, recenzja_id INTEGER NOT NULL REFERENCES recenzje(id) ON DELETE CASCADE,
- klucz_pliku TEXT NOT NULL UNIQUE, widoczne INTEGER NOT NULL DEFAULT 1 CHECK(widoczne IN (0,1)), utworzono TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    id INTEGER PRIMARY KEY,
+    recenzja_id INTEGER NOT NULL REFERENCES recenzje(id) ON DELETE CASCADE,
+    klucz_pliku TEXT NOT NULL UNIQUE,
+    widoczne INTEGER NOT NULL DEFAULT 1 CHECK (widoczne IN (0, 1)),
+    utworzono TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    typ_mime TEXT CHECK (typ_mime IN ('image/jpeg', 'image/png', 'image/webp')),
+    dane BLOB CHECK (length(dane) BETWEEN 1 AND 8388608)
 );
 CREATE TABLE IF NOT EXISTS zgloszenia (
  id INTEGER PRIMARY KEY, zglaszajacy_id INTEGER NOT NULL REFERENCES uzytkownicy(id),
