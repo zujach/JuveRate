@@ -80,8 +80,8 @@ public class UserRepository {
         if (email == null || email.isBlank() || email.length() > 64) {
             throw new IllegalArgumentException("E-mail musi mieć od 1 do 64 znaków");
         }
-        if (password == null || password.length() < 12) {
-            throw new IllegalArgumentException("Hasło musi mieć co najmniej 12 znaków");
+        if (password == null || password.length() < 8) {
+            throw new IllegalArgumentException("Hasło musi mieć co najmniej 8 znaków");
         }
         if (!"uzytkownik".equals(rola) && !"administrator".equals(rola)) {
             throw new IllegalArgumentException("Nieznana rola");
