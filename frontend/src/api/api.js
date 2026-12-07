@@ -62,6 +62,12 @@ export const createAdminUser = data => request('/admin/users', json('POST', data
 export const createFestival = data => request('/admin/festivals', json('POST', data));
 export const createScene = data => request('/admin/scenes', json('POST', data));
 export const createArtist = data => request('/admin/artists', json('POST', data));
+export const updateArtist = (id, data) => request(`/admin/artists/${id}`, json('PUT', data));
+export const deleteArtist = id => request(`/admin/artists/${id}`, {method: 'DELETE'});
+export const updateFestival = (id, data) => request(`/admin/festivals/${id}`, json('PUT', data));
+export const deleteFestival = id => request(`/admin/festivals/${id}`, {method: 'DELETE'});
+export const updateScene = (id, data) => request(`/admin/scenes/${id}`, json('PUT', data));
+export const deleteScene = id => request(`/admin/scenes/${id}`, {method: 'DELETE'});
 export const getAdminStats = () => request('/admin/stats');
 export const getAdminRanking = () => request('/admin/ranking');
 export const getReviewPhotos = reviewId => request(`/photos?recenzjaId=${reviewId}`);
