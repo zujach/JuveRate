@@ -6,11 +6,12 @@ export default function About() {
     return (
         <main className="info-page">
             <section className="info-hero">
-                <span className="info-eyebrow">POZNAJ JUVErATE</span>
+                <span className="info-eyebrow">POZNAJ JUVERATE</span>
                 <h1>Muzyka łączy. <span>Opinie inspirują.</span></h1>
                 <p>
                     Tworzymy przestrzeń dla wszystkich, którzy kochają koncerty,
                     festiwale i niezapomniane muzyczne emocje.
+
                 </p>
             </section>
 
