@@ -126,3 +126,65 @@ Content-Type: application/json
 
 ### Zdjęcia recenzji: POST multipart/form-data /api/photos?recenzjaId=ID, pole pliku: file
 ### Lista zdjęć: GET http://localhost:8080/juverate/api/photos?recenzjaId=1
+
+
+
+### 1. Odmowa zapisu bez sesji (oczekiwany kod: 401 Unauthorized)
+POST http://localhost:8080/juverate/api/concerts
+Content-Type: application/json
+
+{
+  "artystaId": 1,
+  "scenaId": 1,
+  "dataKoncertu": "2026-05-25",
+  "godzina": "20:00",
+  "opis": "Test bez logowania"
+}
+
+### 2. Logowanie jako administrator (ustawia ciasteczko sesji JSESSIONID)
+POST http://localhost:8080/juverate/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@juverate.local",
+  "haslo": "JuveRateAdmin2026!"
+}
+
+### 3. Dodanie nowego koncertu (oczekiwany kod: 201 Created)
+# Zapamiętaj zwrócone w odpowiedzi "id", aby użyć go w kroku 4!
+POST http://localhost:8080/juverate/api/concerts
+Content-Type: application/json
+
+{
+  "artystaId": 1,
+  "scenaId": 1,
+  "dataKoncertu": "2026-05-26",
+  "godzina": "22:00",
+  "opis": "Koncert testowy dodany przez REST API"
+}
+
+### 4. Aktualizacja koncertu (oczekiwany kod: 200 OK)
+# Zmień końcówkę URL (/22) na ID zwrócone w kroku 3
+PUT http://localhost:8080/juverate/api/concerts/22
+Content-Type: application/json
+
+{
+  "artystaId": 1,
+  "scenaId": 1,
+  "dataKoncertu": "2026-05-25",
+  "godzina": "22:00",
+  "opis": "Zaktualizowana godzina i opis koncertu"
+}
+
+### 5. Próba zapisu niepoprawnych danych (oczekiwany kod: 400 Bad Request)
+# Błędny format daty i godziny spowoduje odrzucenie przez metodę validate()
+POST http://localhost:8080/juverate/api/concerts
+Content-Type: application/json
+
+{
+  "artystaId": 1,
+  "scenaId": 1,
+  "dataKoncertu": "zla-data",
+  "godzina": "99:99",
+  "opis": "Niepoprawne dane"
+}

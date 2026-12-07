@@ -34,7 +34,7 @@ public final class Database {
         }
     }
 
-    // Existing installations used a CHECK constraint without the separate "ukryto" state.
+
     private static void migrateReportStatuses() throws SQLException {
         try (Connection c = getConnection(); Statement s = c.createStatement()) {
             String definition = null;
